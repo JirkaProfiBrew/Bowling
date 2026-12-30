@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silvestrovský bowling 2026 – Turnajová aplikace</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%);
+    }
+    .tab-active {
+      color: #fbbf24;
+      border-bottom: 2px solid #fbbf24;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 pb-24">
+
+  <!-- Horní lišta -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 shadow-lg">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl gold-gradient flex items-center justify-center shadow-md shadow-amber-500/20 text-slate-950 font-black text-base sm:text-lg shrink-0">
+          🎳
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight truncate">
+            Silvestrovský bowling
+          </h1>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-amber-400 font-medium">31. 12. 2026</span>
+            <span id="sync-status" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              Připojování
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tlačítko Organizátor (PIN) -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Přepínač jazyků -->
+        <select id="lang-select" onchange="setLanguage(this.value)" aria-label="Language"
+          class="bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold rounded-xl px-2 py-1.5 focus:outline-none focus:border-amber-500 cursor-pointer">
+          <option value="cs">🇨🇿 CS</option>
+          <option value="sk">🇸🇰 SK</option>
+          <option value="en">🇬🇧 EN</option>
+          <option value="ru">🇷🇺 RU</option>
+          <option value="fr">🇫🇷 FR</option>
+        </select>
+
+        <button id="org-toggle-btn" onclick="toggleOrganizerMode()" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all shrink-0 flex items-center gap-1.5 bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700">
+          <span id="org-lock-icon">🔒</span>
+          <span class="hidden sm:inline" data-i18n="organizer">Organizátor</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Lišta přihlášeného hráče („Kdo jsem?“) -->
+    <div class="bg-slate-950/90 border-t border-slate-800/80">
+      <div class="max-w-3xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0 text-xs">
+          <span class="text-slate-400 shrink-0" data-i18n="loggedIn">Přihlášen:</span>
+          <span id="current-user-label" class="font-bold text-amber-400 truncate">Nevybráno</span>
+        </div>
+        <button onclick="openWhoAmIModal()" data-i18n="change" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 transition-colors">
+          Změnit
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hlavní obsah -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 pt-4 pb-8">
+
+    <!-- 1. ZÁLOŽKA: POŘADÍ (ŽEBŘÍČEK) -->
+    <section id="tab-leaderboard" class="tab-content animate-fade-in space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white" data-i18n="lbTitle">Průběžné pořadí</h2>
+            <p class="text-xs text-slate-400" data-i18n="lbDesc">Hodnotí se <strong class="text-amber-400">nejlepší hra (Best Game)</strong>. Top 6 aktivních hráčů celkově (včetně dětí/juniorů) postupuje do finále.</p>
+          </div>
+          <!-- Přepínač kategorií -->
+          <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+            <button id="btn-cat-all" onclick="setLeaderboardCategory('all')" data-i18n="catAll" class="px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white">
+              Celkem
+            </button>
+            <button id="btn-cat-adult" onclick="setLeaderboardCategory('adult')" data-i18n="catAdult" class="px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow">
+              Dospělí
+            </button>
+            <button id="btn-cat-child" onclick="setLeaderboardCategory('child')" data-i18n="catChild" class="px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white">
+              Děti/Junioři
+            </button>
+          </div>
+        </div>
+
+        <div id="leaderboard-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 2. ZÁLOŽKA: ZADAT BODY -->
+    <section id="tab-score" class="tab-content hidden animate-fade-in space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <h2 class="text-lg font-bold text-white mb-1" data-i18n="scoreTitle">Zadat body po hře</h2>
+        <p class="text-xs text-slate-400 mb-4" data-i18n="scoreDesc">Automaticky je předvyplněn přihlášený hráč. Můžeš ale vybrat i kohokoliv jiného (např. dítě nebo kamaráda).</p>
+
+        <form id="score-form" class="space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-semibold text-slate-300" data-i18n="playerLabel">Hráč</label>
+              <button type="button" onclick="selectCurrentUserInScoreForm()" data-i18n="selectMe" class="text-[11px] font-bold text-amber-400 hover:underline">Vybrat mě</button>
+            </div>
+            <input type="text" id="score-player-search" data-i18n-placeholder="searchPlaceholder" placeholder="Hledat podle jména nebo rodiny..." class="w-full mb-2 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+            <select id="score-player-select" required class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm font-medium text-white focus:outline-none focus:border-amber-500"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5" data-i18n="roundLabel">Kolo / Hra</label>
+              <select id="score-round" required class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm font-medium text-white focus:outline-none focus:border-amber-500">
+                <option value="Hra 1">Kvalifikace – Hra 1</option>
+                <option value="Hra 2">Kvalifikace – Hra 2</option>
+                <option value="Hra 3">Kvalifikace – Hra 3</option>
+                <option value="Hra 4">Kvalifikace – Hra 4</option>
+                <option value="Finále">Finále (3. hodina)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5" data-i18n="pointsLabel">Počet bodů (0–300)</label>
+              <input type="number" id="score-value" min="0" max="300" required placeholder="např. 124" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-lg font-bold text-amber-400 placeholder-slate-600 focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <button type="submit" id="score-submit-btn" data-i18n="saveScoreBtn" class="w-full py-3.5 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-500/20 active:scale-[0.98] transition-transform">
+            Uložit výsledek
+          </button>
+        </form>
+      </div>
+
+      <!-- Poslední zadané záznamy -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-white" data-i18n="historyTitle">Historie zadaných bodů</h3>
+            <span id="scores-count" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">0</span>
+          </div>
+          <button onclick="requireOrganizer(() => confirmResetAllScores())" data-i18n="resetScoresBtn" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold transition-colors shrink-0">
+            🔒 Reset výsledků
+          </button>
+        </div>
+        <div id="scores-history-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <!-- 3. ZÁLOŽKA: FINÁLE (16:00) -->
+    <section id="tab-finale" class="tab-content hidden animate-fade-in space-y-4">
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-amber-500/30 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-amber-400" data-i18n="finaleTitle">Finále Top 6 (16:00–17:00)</h2>
+            <p class="text-xs text-slate-300" data-i18n="finaleDesc">Dráha 2 • 6 nejlepších aktivních hráčů celkově (dospělí i děti/junioři) začíná od 0 bodů.</p>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button onclick="requireOrganizer(() => openAddFinalistModal())" data-i18n="addSubBtn" class="px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 text-xs font-bold transition-colors">
+              🔒 + Náhradník
+            </button>
+            <button onclick="requireOrganizer(() => resetFinaleSelection())" data-i18n="resetFinaleBtn" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 text-xs font-bold transition-colors">
+              🔒 Reset finále
+            </button>
+          </div>
+        </div>
+
+        <div id="finale-podium-adults" class="grid grid-cols-3 gap-2 mb-4"></div>
+        <div id="finale-list" class="space-y-2.5"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <h3 class="text-base font-bold text-white mb-1" data-i18n="kidsPodiumTitle">Stupně vítězů – Děti/Junioři</h3>
+        <p class="text-xs text-slate-400 mb-3" data-i18n="kidsPodiumDesc">Vyhodnoceno podle nejlepší hry (Best Game) z kvalifikace.</p>
+        <div id="finale-podium-children" class="grid grid-cols-3 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- 4. ZÁLOŽKA: DRÁHY A ČAS -->
+    <section id="tab-lanes" class="tab-content hidden animate-fade-in space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-lg font-bold text-white" data-i18n="lanesTitle">Rozpis drah a časů</h2>
+            <p class="text-xs text-slate-400" data-i18n="lanesDesc">Změny obsazení drah jsou chráněny PINem organizátora.</p>
+          </div>
+          <button onclick="requireOrganizer(() => resetLanesToDefault())" data-i18n="defaultPlanBtn" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0">
+            🔒 Výchozí plán
+          </button>
+        </div>
+        <div id="lanes-container" class="space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- 5. ZÁLOŽKA: ÚČASTNÍCI -->
+    <section id="tab-players" class="tab-content hidden animate-fade-in space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white" data-i18n="playersTitle">Správa účastníků</h2>
+            <p class="text-xs text-slate-400" id="players-summary-text">Načítání...</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="requireOrganizer(() => openAddPlayerModal())" data-i18n="addPlayerBtn" class="px-3.5 py-2 rounded-xl gold-gradient text-slate-950 font-extrabold text-xs shadow">
+              🔒 + Přidat hráče
+            </button>
+            <button onclick="requireOrganizer(() => confirmRestoreDefaultPlayers())" data-i18n="restorePlayersBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs">
+              🔒 Obnovit 37 hráčů
+            </button>
+          </div>
+        </div>
+
+        <input type="text" id="players-search" data-i18n-placeholder="searchPlaceholder" placeholder="Filtrovat podle jména nebo rodiny..." class="w-full mb-3 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+
+        <div id="players-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 6. ZÁLOŽKA: PRAVIDLA (HERNÍ SYSTÉM) -->
+    <section id="tab-rules" class="tab-content hidden animate-fade-in space-y-4">
+      <!-- Úvodní hlavička -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-amber-500/30 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl gold-gradient flex items-center justify-center text-xl shrink-0 shadow-md shadow-amber-500/20">
+            📖
+          </div>
+          <div>
+            <h2 class="text-lg font-extrabold text-amber-400" data-i18n="rulesTitle">Pravidla a herní systém</h2>
+            <p class="text-xs text-slate-300" data-i18n="rulesSubtitle">Silvestrovský bowling 2026 • 37 hráčů • 11 rodin</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. Základní princip -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">1</span>
+          <span data-i18n="rule1Title">Základní princip (Best Game)</span>
+        </h3>
+        <p class="text-xs text-slate-300 leading-relaxed" data-i18n="rule1Body">
+          V kvalifikaci se každému hráči počítá <strong class="text-amber-400">nejlepší hra (BEST GAME)</strong>. Díky tomu nezáleží na tom, zda někdo hraje 1 nebo 2 hodiny – šanci má každý!
+        </p>
+      </div>
+
+      <!-- 2. Kategorie -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">2</span>
+          <span data-i18n="rule2Title">Kategorie a oddělené dráhy</span>
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-xs font-extrabold text-amber-400 mb-1" data-i18n="rule2AdultsTitle">Dospělí (22 hráčů)</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule2AdultsBody">Hrají na samostatných drahách (max. 6 osob na dráhu). V žebříčku mají vlastní filtr.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-xs font-extrabold text-sky-400 mb-1" data-i18n="rule2KidsTitle">Děti/Junioři (15 hráčů)</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule2KidsBody">Hrají na oddělených drahách (max. 6 osob na dráhu). Všichni hráči bez rozdílu kategorie mohou postoupit do finále Top 6.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Časový harmonogram -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">3</span>
+          <span data-i18n="rule3Title">Časový harmonogram (3 hodiny celkem)</span>
+        </h3>
+        <div class="space-y-2.5">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-extrabold text-amber-400" data-i18n="rule3H1Title">1. hodina (14:00–15:00)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300" data-i18n="rule3H1Badge">5 drah • max. 6 os.</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule3H1Body">
+              Kvalifikace. 1hod. rodiny (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) hrají na <strong class="text-white">Dráze 3 (děti/junioři)</strong> a <strong class="text-white">Dráze 4 (dospělí)</strong>. Na kulečníku začínají: <em>Hemolovi</em>, <em>Pancovi</em> a obě děti <em>Třasákovi</em> (8 osob).
+            </p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-extrabold text-amber-400" data-i18n="rule3H2Title">2. hodina (15:00–16:00)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300" data-i18n="rule3H2Badge">5 drah • 25 osob</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule3H2Body">
+              1hod. rodiny končí. Skupina z kulečníku se plynule přesune na uvolněné <strong class="text-white">Dráhy 3 a 4</strong>. Ostatní hráči zůstávají na svých drahách beze změny (0 přesunů).
+            </p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-extrabold text-amber-400" data-i18n="rule3H3Title">3. hodina (16:00–17:00)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300" data-i18n="rule3H3Badge">2 dráhy</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule3H3Body">
+              <strong class="text-white">Dráha 2</strong> = Finále Top 6 (celkové pořadí). <strong class="text-white">Dráha 3</strong> = Dohrávka 2. hodiny pro <em>Hemolovi, Pancovi a děti Třasákovi</em> (kteří nepostoupili do finále).
+            </p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950 border border-emerald-500/30">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-extrabold text-emerald-400" data-i18n="rule3PoolTitle">🎱 Kulečník (14:00–17:00)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300" data-i18n="rule3PoolBadge">2 stoly</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed" data-i18n="rule3PoolBody">
+              2 kulečníkové stoly jsou k dispozici po celé 3 hodiny pro rodiny <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. Ve 2. hodině jsou stoly volné k průběžnému hraní mezi hody (hlavně pro <em>Akoury</em> a dospělé <em>Třasákovi</em>), ve 3. hodině pak naplno pro těch samých 6 osob.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Finále a vyhodnocení -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">4</span>
+          <span data-i18n="rule4Title">Finále a vyhodnocení</span>
+        </h3>
+        <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+          <li class="p-2.5 rounded-xl bg-slate-950 border border-slate-800" data-i18n="rule4Item1">
+            <strong class="text-sky-400">Vyhodnocení kategorií:</strong> Samostatné pořadí pro Dospělé i Děti/Juniory zůstává v záložce <em>Pořadí</em> pro vyhodnocení kategorií podle nejlepší hry z kvalifikace.
+          </li>
+          <li class="p-2.5 rounded-xl bg-slate-950 border border-slate-800" data-i18n="rule4Item2">
+            <strong class="text-white">Rovnost bodů na 6. místě:</strong> Rozhoduje lepší druhá nejvyšší hra, pokud nelze vyhodnotit, tak los.
+          </li>
+        </ul>
+      </div>
+
+      <!-- 5. Operativní změny & náhrady -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">5</span>
+          <span data-i18n="rule5Title">Operativní změny &amp; náhrady</span>
+        </h3>
+        <p class="text-xs text-slate-300 leading-relaxed" data-i18n="rule5Body">
+          Při nemoci, odjezdu nebo změně na drahách může organizátor (chráněno <strong>PINem organizátora</strong>) kdykoli vyřadit hráče nebo operativně dosadit dalšího v pořadí do finálové šestice.
+        </p>
+      </div>
+
+      <!-- 6. Jak používat appku -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-black">6</span>
+          <span data-i18n="rule6Title">Jak používat appku</span>
+        </h3>
+        <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-300 leading-relaxed">
+          <li data-i18n="rule6Item1">Vyber si své jméno v <strong class="text-white">„Kdo jsem?“</strong> (horní lišta).</li>
+          <li data-i18n="rule6Item2">Po dohrané hře zapiš body v záložce <strong class="text-amber-400">Body</strong> (můžeš zapsat i za děti nebo kamarády).</li>
+          <li data-i18n="rule6Item3">Sleduj živé pořadí v záložce <strong class="text-amber-400">Pořadí</strong> a <strong class="text-amber-400">Finále</strong>.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Spodní mobilní navigace -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.4)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-6 h-16">
+      <button onclick="switchTab('players')" data-tab="players" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+        <span class="text-base sm:text-lg leading-none">👥</span>
+        <span class="truncate max-w-full" data-i18n="navPlayers">Hráči</span>
+      </button>
+      <button onclick="switchTab('lanes')" data-tab="lanes" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+        <span class="text-base sm:text-lg leading-none">🎳</span>
+        <span class="truncate max-w-full" data-i18n="navLanes">Dráhy</span>
+      </button>
+      <button onclick="switchTab('score')" data-tab="score" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+        <span class="text-base sm:text-lg leading-none">➕</span>
+        <span class="truncate max-w-full" data-i18n="navScore">Body</span>
+      </button>
+      <button onclick="switchTab('leaderboard')" data-tab="leaderboard" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold transition-colors tab-active">
+        <span class="text-base sm:text-lg leading-none">🏆</span>
+        <span class="truncate max-w-full" data-i18n="navLeaderboard">Pořadí</span>
+      </button>
+      <button onclick="switchTab('finale')" data-tab="finale" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+        <span class="text-base sm:text-lg leading-none">🥇</span>
+        <span class="truncate max-w-full" data-i18n="navFinale">Finále</span>
+      </button>
+      <button onclick="switchTab('rules')" data-tab="rules" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+        <span class="text-base sm:text-lg leading-none">📖</span>
+        <span class="truncate max-w-full" data-i18n="navRules">Pravidla</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Univerzální Modál -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-title" class="text-base font-bold text-white">Titulek</h3>
+        <button id="modal-close-btn" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifikace -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold shadow-xl transition-all text-center max-w-[90vw]"></div>
+
+  <!-- Supabase + Aplikační logika -->
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    // =========================================================================
+    // 1. KONFIGURACE SUPABASE, PIN A VÝCHOZÍ DATA
+    // =========================================================================
+    const SUPABASE_URL = 'https://olhbxzfznmwkzbuneixk.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9saGJ4emZ6bm13a3pidW5laXhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNzk4NzMsImV4cCI6MjExMzk1NTg3M30.YignhDS0xoGUIyOJG1CyP9TYXAmDe7-XDoB2dCXh1BU';
+    const SUPABASE_TABLE = 'bowling_state';
+    const SUPABASE_ROW_ID = 'turnaj-2026';
+
+    const ORG_PIN = '42'; // 2místný PIN pro organizátorské akce
+    const LS_USER_KEY = 'bowling2026_current_user_id';
+    const LS_LANG_KEY = 'bowling2026_lang';
+    const LS_FALLBACK_KEY = 'bowling2026_local_state';
+
+    let supabase = null;
+    let isCloudMode = false;
+    let isOrganizerUnlocked = false;
+    let pendingOrgAction = null;
+    let pollTimer = null;
+
+    const state = {
+      players: [],
+      scores: [],
+      finaleIds: [],
+      lanes: [],
+      currentUserId: localStorage.getItem(LS_USER_KEY) || null,
+      currentTab: 'leaderboard',
+      leaderboardCategory: 'adult'
+    };
+
+    const I18N = {
+      cs: {
+        organizer: 'Organizátor', loggedIn: 'Přihlášen:', notSelected: 'Nevybráno', change: 'Změnit',
+        navPlayers: 'Hráči', navLanes: 'Dráhy', navScore: 'Body', navLeaderboard: 'Pořadí', navFinale: 'Finále', navRules: 'Pravidla',
+        lbTitle: 'Průběžné pořadí', lbDesc: 'Hodnotí se <strong class="text-amber-400">nejlepší hra (Best Game)</strong>. Top 6 aktivních hráčů celkově (včetně dětí/juniorů) postupuje do finále.',
+        catAll: 'Celkem', catAdult: 'Dospělí', catChild: 'Děti/Junioři',
+        scoreTitle: 'Zadat body po hře', scoreDesc: 'Automaticky je předvyplněn přihlášený hráč. Můžeš ale vybrat i kohokoliv jiného (např. dítě nebo kamaráda).',
+        playerLabel: 'Hráč', selectMe: 'Vybrat mě', searchPlaceholder: 'Hledat podle jména nebo rodiny...',
+        roundLabel: 'Kolo / Hra', pointsLabel: 'Počet bodů (0–300)', saveScoreBtn: 'Uložit výsledek',
+        historyTitle: 'Historie zadaných bodů', resetScoresBtn: '🔒 Reset výsledků',
+        finaleTitle: 'Finále Top 6 (16:00–17:00)', finaleDesc: 'Dráha 2 • 6 nejlepších aktivních hráčů celkově (dospělí i děti/junioři) začíná od 0 bodů.',
+        addSubBtn: '🔒 + Náhradník', resetFinaleBtn: '🔒 Reset finále',
+        kidsPodiumTitle: 'Stupně vítězů – Děti/Junioři', kidsPodiumDesc: 'Vyhodnoceno podle nejlepší hry (Best Game) z kvalifikace.',
+        lanesTitle: 'Rozpis drah a časů', lanesDesc: 'Změny obsazení drah jsou chráněny PINem organizátora.', defaultPlanBtn: '🔒 Výchozí plán',
+        playersTitle: 'Správa účastníků', addPlayerBtn: '🔒 + Přidat hráče', restorePlayersBtn: '🔒 Obnovit 37 hráčů',
+        meTag: 'Já', myLane: 'MOJE DRÁHA', editAssign: 'Upravit obsazení', active: 'Aktivní', sick: 'Nemoc', left: 'Odjel dříve',
+        games: 'Her', avg: 'Průměr', best: 'Best',
+        rulesTitle: 'Pravidla a herní systém', rulesSubtitle: 'Silvestrovský bowling 2026 • 37 hráčů • 11 rodin',
+        rule1Title: 'Základní princip (Best Game)', rule1Body: 'V kvalifikaci se každému hráči počítá <strong class="text-amber-400">nejlepší hra (BEST GAME)</strong>. Díky tomu nezáleží na tom, zda někdo hraje 1 nebo 2 hodiny – šanci má každý!',
+        rule2Title: 'Kategorie a oddělené dráhy', rule2AdultsTitle: 'Dospělí (22 hráčů)', rule2AdultsBody: 'Hrají na samostatných drahách (max. 6 osob na dráhu). V žebříčku mají vlastní filtr.',
+        rule2KidsTitle: 'Děti/Junioři (15 hráčů)', rule2KidsBody: 'Hrají na oddělených drahách (max. 6 osob na dráhu). Všichni hráči bez rozdílu kategorie mohou postoupit do finále Top 6.',
+        rule3Title: 'Časový harmonogram (3 hodiny celkem)',
+        rule3H1Title: '1. hodina (14:00–15:00)', rule3H1Badge: '5 drah • max. 6 os.', rule3H1Body: 'Kvalifikace. 1hod. rodiny (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) hrají na <strong class="text-white">Dráze 3 (děti/junioři)</strong> a <strong class="text-white">Dráze 4 (dospělí)</strong>. Na kulečníku začínají: <em>Hemolovi</em>, <em>Pancovi</em> a obě děti <em>Třasákovi</em> (8 osob).',
+        rule3H2Title: '2. hodina (15:00–16:00)', rule3H2Badge: '5 drah • 25 osob', rule3H2Body: '1hod. rodiny končí. Skupina z kulečníku se plynule přesune na uvolněné <strong class="text-white">Dráhy 3 a 4</strong>. Ostatní hráči zůstávají na svých drahách beze změny (0 přesunů).',
+        rule3H3Title: '3. hodina (16:00–17:00)', rule3H3Badge: '2 dráhy', rule3H3Body: '<strong class="text-white">Dráha 2</strong> = Finále Top 6 (celkové pořadí). <strong class="text-white">Dráha 3</strong> = Dohrávka 2. hodiny pro <em>Hemolovi, Pancovi a děti Třasákovi</em> (kteří nepostoupili do finále).',
+        rule3PoolTitle: '🎱 Kulečník (14:00–17:00)', rule3PoolBadge: '2 stoly', rule3PoolBody: '2 kulečníkové stoly jsou k dispozici po celé 3 hodiny pro rodiny <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. Ve 2. hodině jsou stoly volné k průběžnému hraní mezi hody (hlavně pro <em>Akoury</em> a dospělé <em>Třasákovi</em>), ve 3. hodině pak naplno pro těch samých 6 osob.',
+        rule4Title: 'Finále a vyhodnocení', rule4Item1: '<strong class="text-sky-400">Vyhodnocení kategorií:</strong> Samostatné pořadí pro Dospělé i Děti/Juniory zůstává v záložce <em>Pořadí</em> pro vyhodnocení kategorií podle nejlepší hry z kvalifikace.',
+        rule4Item2: '<strong class="text-white">Rovnost bodů na 6. místě:</strong> Rozhoduje lepší druhá nejvyšší hra, pokud nelze vyhodnotit, tak los.',
+        rule5Title: 'Operativní změny & náhrady', rule5Body: 'Při nemoci, odjezdu nebo změně na drahách může organizátor (chráněno <strong>PINem organizátora</strong>) kdykoli vyřadit hráče nebo operativně dosadit dalšího v pořadí do finálové šestice.',
+        rule6Title: 'Jak používat appku', rule6Item1: 'Vyber si své jméno v <strong class="text-white">„Kdo jsem?“</strong> (horní lišta).', rule6Item2: 'Po dohrané hře zapiš body v záložce <strong class="text-amber-400">Body</strong> (můžeš zapsat i za děti nebo kamarády).', rule6Item3: 'Sleduj živé pořadí v záložce <strong class="text-amber-400">Pořadí</strong> a <strong class="text-amber-400">Finále</strong>.'
+      },
+      sk: {
+        organizer: 'Organizátor', loggedIn: 'Prihlásený:', notSelected: 'Nevybrané', change: 'Zmeniť',
+        navPlayers: 'Hráči', navLanes: 'Dráhy', navScore: 'Body', navLeaderboard: 'Poradie', navFinale: 'Finále', navRules: 'Pravidlá',
+        lbTitle: 'Priebežné poradie', lbDesc: 'Hodnotí sa <strong class="text-amber-400">najlepšia hra (Best Game)</strong>. Top 6 aktívnych hráčov celkovo (vrátane detí/juniorov) postupuje do finále.',
+        catAll: 'Celkom', catAdult: 'Dospelí', catChild: 'Deti/Juniori',
+        scoreTitle: 'Zadať body po hre', scoreDesc: 'Automaticky je predvyplnený prihlásený hráč. Môžeš však vybrať aj kohokoľvek iného (napr. dieťa alebo kamaráta).',
+        playerLabel: 'Hráč', selectMe: 'Vybrať mňa', searchPlaceholder: 'Hľadať podľa mena alebo rodiny...',
+        roundLabel: 'Kolo / Hra', pointsLabel: 'Počet bodov (0–300)', saveScoreBtn: 'Uložiť výsledok',
+        historyTitle: 'História zadaných bodov', resetScoresBtn: '🔒 Reset výsledkov',
+        finaleTitle: 'Finále Top 6 (16:00–17:00)', finaleDesc: 'Dráha 2 • 6 najlepších aktívnych hráčov celkovo (dospelí aj deti/juniori) začína od 0 bodov.',
+        addSubBtn: '🔒 + Náhradník', resetFinaleBtn: '🔒 Reset finále',
+        kidsPodiumTitle: 'Stupne víťazov – Deti/Juniori', kidsPodiumDesc: 'Vyhodnotené podľa najlepšej hry (Best Game) z kvalifikácie.',
+        lanesTitle: 'Rozpis dráh a časov', lanesDesc: 'Zmeny obsadenia dráh sú chránené PINom organizátora.', defaultPlanBtn: '🔒 Predvolený plán',
+        playersTitle: 'Správa účastníkov', addPlayerBtn: '🔒 + Pridať hráča', restorePlayersBtn: '🔒 Obnoviť 37 hráčov',
+        meTag: 'Ja', myLane: 'MOJA DRÁHA', editAssign: 'Upraviť obsadenie', active: 'Aktívny', sick: 'Choroba', left: 'Odišiel skôr',
+        games: 'Hier', avg: 'Priemer', best: 'Best',
+        rulesTitle: 'Pravidlá a herný systém', rulesSubtitle: 'Silvestrovský bowling 2026 • 37 hráčov • 11 rodín',
+        rule1Title: 'Základný princíp (Best Game)', rule1Body: 'V kvalifikácii sa každému hráčovi počíta <strong class="text-amber-400">najlepšia hra (BEST GAME)</strong>. Vďaka tomu nezáleží na tom, či niekto hrá 1 alebo 2 hodiny – šancu má každý!',
+        rule2Title: 'Kategórie a oddelené dráhy', rule2AdultsTitle: 'Dospelí (22 hráčov)', rule2AdultsBody: 'Hrajú na samostatných dráhach (max. 6 osôb na dráhu). V rebríčku majú vlastný filter.',
+        rule2KidsTitle: 'Deti/Juniori (15 hráčov)', rule2KidsBody: 'Hrajú na oddelených dráhach (max. 6 osôb na dráhu). Všetci hráči bez rozdielu kategórie môžu postúpiť do finále Top 6.',
+        rule3Title: 'Časový harmonogram (3 hodiny celkom)',
+        rule3H1Title: '1. hodina (14:00–15:00)', rule3H1Badge: '5 dráh • max. 6 os.', rule3H1Body: 'Kvalifikácia. 1hod. rodiny (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) hrajú na <strong class="text-white">Dráhe 3 (deti/juniori)</strong> a <strong class="text-white">Dráhe 4 (dospelí)</strong>. Na biliarde začínajú: <em>Hemolovi</em>, <em>Pancovi</em> a obe deti <em>Třasákovi</em> (8 osôb).',
+        rule3H2Title: '2. hodina (15:00–16:00)', rule3H2Badge: '5 dráh • 25 osôb', rule3H2Body: '1hod. rodiny končia. Skupina z biliardu sa plynule presunie na uvoľnené <strong class="text-white">Dráhy 3 a 4</strong>. Ostatní hráči zostávajú na svojich dráhach bez zmeny (0 presunov).',
+        rule3H3Title: '3. hodina (16:00–17:00)', rule3H3Badge: '2 dráhy', rule3H3Body: '<strong class="text-white">Dráha 2</strong> = Finále Top 6 (celkové poradie). <strong class="text-white">Dráha 3</strong> = Dohrávka 2. hodiny pre <em>Hemolovi, Pancovi a deti Třasákovi</em> (ktorí nepostúpili do finále).',
+        rule3PoolTitle: '🎱 Biliard (14:00–17:00)', rule3PoolBadge: '2 stoly', rule3PoolBody: '2 biliardové stoly sú k dispozícii po celé 3 hodiny pre rodiny <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. V 2. hodine sú stoly voľné na priebežné hranie medzi hodmi (najmä pre <em>Akoury</em> a dospelých <em>Třasákovi</em>), v 3. hodine potom naplno pre tých istých 6 osôb.',
+        rule4Title: 'Finále a vyhodnotenie', rule4Item1: '<strong class="text-sky-400">Vyhodnotenie kategórií:</strong> Samostatné poradie pre Dospelých aj Deti/Juniorov zostáva v záložke <em>Poradie</em> na vyhodnotenie kategórií podľa najlepšej hry z kvalifikácie.',
+        rule4Item2: '<strong class="text-white">Rovnosť bodov na 6. mieste:</strong> Rozhoduje lepšia druhá najvyššia hra, ak sa nedá vyhodnotiť, tak žreb.',
+        rule5Title: 'Operatívne zmeny & náhrady', rule5Body: 'Pri chorobe, odchode alebo zmene na dráhach môže organizátor (chránené <strong>PINom organizátora</strong>) kedykoľvek vyradiť hráča alebo operatívne dosadiť ďalšieho v poradí do finálovej šestice.',
+        rule6Title: 'Ako používať appku', rule6Item1: 'Vyber si svoje meno v <strong class="text-white">„Kto som?“</strong> (horná lišta).', rule6Item2: 'Po dohratej hre zapíš body v záložke <strong class="text-amber-400">Body</strong> (môžeš zapísať aj za deti alebo kamarátov).', rule6Item3: 'Sleduj živé poradie v záložke <strong class="text-amber-400">Poradie</strong> a <strong class="text-amber-400">Finále</strong>.'
+      },
+      en: {
+        organizer: 'Organizer', loggedIn: 'Logged in:', notSelected: 'Not selected', change: 'Change',
+        navPlayers: 'Players', navLanes: 'Lanes', navScore: 'Score', navLeaderboard: 'Standings', navFinale: 'Finals', navRules: 'Rules',
+        lbTitle: 'Live Standings', lbDesc: 'Ranked by <strong class="text-amber-400">Best Game</strong>. Top 6 active players overall (including kids/juniors) advance to the finals.',
+        catAll: 'All', catAdult: 'Adults', catChild: 'Kids/Juniors',
+        scoreTitle: 'Enter Score', scoreDesc: 'The logged-in player is preselected. You can also choose anyone else (e.g. a child or friend).',
+        playerLabel: 'Player', selectMe: 'Select me', searchPlaceholder: 'Search by name or family...',
+        roundLabel: 'Round / Game', pointsLabel: 'Points (0–300)', saveScoreBtn: 'Save Score',
+        historyTitle: 'Score History', resetScoresBtn: '🔒 Reset Scores',
+        finaleTitle: 'Top 6 Finals (16:00–17:00)', finaleDesc: 'Lane 2 • Top 6 active players overall (adults & kids/juniors) start from 0 points.',
+        addSubBtn: '🔒 + Substitute', resetFinaleBtn: '🔒 Reset Finals',
+        kidsPodiumTitle: 'Podium – Kids/Juniors', kidsPodiumDesc: 'Ranked by Best Game from qualification.',
+        lanesTitle: 'Lane Schedule', lanesDesc: 'Lane changes are protected by organizer PIN.', defaultPlanBtn: '🔒 Default Plan',
+        playersTitle: 'Participants', addPlayerBtn: '🔒 + Add Player', restorePlayersBtn: '🔒 Restore 37',
+        meTag: 'Me', myLane: 'MY LANE', editAssign: 'Edit lane', active: 'Active', sick: 'Sick', left: 'Left early',
+        games: 'Games', avg: 'Avg', best: 'Best',
+        rulesTitle: 'Rules & Format', rulesSubtitle: 'New Year’s Eve Bowling 2026 • 37 players • 11 families',
+        rule1Title: 'Main Principle (Best Game)', rule1Body: 'In qualification, each player’s <strong class="text-amber-400">BEST GAME</strong> counts. Whether someone plays 1 or 2 hours, everyone has an equal chance!',
+        rule2Title: 'Categories & Separate Lanes', rule2AdultsTitle: 'Adults (22 players)', rule2AdultsBody: 'Play on separate lanes (max. 6 players per lane). They have their own filter in the standings.',
+        rule2KidsTitle: 'Kids/Juniors (15 players)', rule2KidsBody: 'Play on separate lanes (max. 6 players per lane). All players regardless of category can advance to the Top 6 finals.',
+        rule3Title: 'Schedule (3 hours total)',
+        rule3H1Title: 'Hour 1 (14:00–15:00)', rule3H1Badge: '5 lanes • max. 6', rule3H1Body: 'Qualification. 1h families (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) play on <strong class="text-white">Lane 3 (kids/juniors)</strong> and <strong class="text-white">Lane 4 (adults)</strong>. Starting at pool: <em>Hemolovi</em>, <em>Pancovi</em>, and both <em>Třasákovi</em> kids (8 people).',
+        rule3H2Title: 'Hour 2 (15:00–16:00)', rule3H2Badge: '5 lanes • 25 players', rule3H2Body: '1h families finish. The pool group moves smoothly onto the free <strong class="text-white">Lanes 3 and 4</strong>. Everyone else stays on their lane (0 moves).',
+        rule3H3Title: 'Hour 3 (16:00–17:00)', rule3H3Badge: '2 lanes', rule3H3Body: '<strong class="text-white">Lane 2</strong> = Top 6 Finals (overall standings). <strong class="text-white">Lane 3</strong> = 2nd hour catch-up for <em>Hemolovi, Pancovi &amp; Třasákovi kids</em> (who didn’t make the finals).',
+        rule3PoolTitle: '🎱 Pool Tables (14:00–17:00)', rule3PoolBadge: '2 tables', rule3PoolBody: '2 pool tables are available for the entire 3 hours for families <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. In hour 2 they are free between turns (mainly for <em>Akoury</em> and <em>Třasákovi</em> adults), and in hour 3 full-time for those same 6 people.',
+        rule4Title: 'Finals & Ranking', rule4Item1: '<strong class="text-sky-400">Category awards:</strong> Separate standings for Adults and Kids/Juniors remain in the <em>Standings</em> tab based on Best Game from qualification.',
+        rule4Item2: '<strong class="text-white">Tie for 6th place:</strong> Decided by the better second-highest game; if still tied, by draw.',
+        rule5Title: 'Substitutions & Changes', rule5Body: 'In case of illness, early departure, or lane changes, the organizer (protected by the <strong>Organizer PIN</strong>) can remove a player or add the next ranked player to the finals.',
+        rule6Title: 'How to use the app', rule6Item1: 'Select your name in <strong class="text-white">“Who am I?”</strong> (top bar).', rule6Item2: 'After each game, enter your score in the <strong class="text-amber-400">Score</strong> tab (you can also enter scores for kids or friends).', rule6Item3: 'Follow live standings in the <strong class="text-amber-400">Standings</strong> and <strong class="text-amber-400">Finals</strong> tabs.'
+      },
+      ru: {
+        organizer: 'Организатор', loggedIn: 'Игрок:', notSelected: 'Не выбран', change: 'Изменить',
+        navPlayers: 'Игроки', navLanes: 'Дорожки', navScore: 'Очки', navLeaderboard: 'Рейтинг', navFinale: 'Финал', navRules: 'Правила',
+        lbTitle: 'Текущий рейтинг', lbDesc: 'Учитывается <strong class="text-amber-400">лучшая игра (Best Game)</strong>. Топ-6 активных игроков (включая детей/юниоров) выходят в финал.',
+        catAll: 'Все', catAdult: 'Взрослые', catChild: 'Дети/Юниоры',
+        scoreTitle: 'Внести очки', scoreDesc: 'По умолчанию выбран текущий игрок. Можно выбрать любого другого игрока.',
+        playerLabel: 'Игрок', selectMe: 'Выбрать меня', searchPlaceholder: 'Поиск по имени или семье...',
+        roundLabel: 'Раунд / Игра', pointsLabel: 'Очки (0–300)', saveScoreBtn: 'Сохранить результат',
+        historyTitle: 'История очков', resetScoresBtn: '🔒 Сброс очков',
+        finaleTitle: 'Финал Топ-6 (16:00–17:00)', finaleDesc: 'Дорожка 2 • 6 лучших активных игроков (взрослые и дети/юниоры) начинают с 0 очков.',
+        addSubBtn: '🔒 + Замена', resetFinaleBtn: '🔒 Сброс финала',
+        kidsPodiumTitle: 'Пьедестал – Дети/Юниоры', kidsPodiumDesc: 'По лучшей игре (Best Game) квалификации.',
+        lanesTitle: 'Расписание дорожек', lanesDesc: 'Изменения защищены PIN-кодом организатора.', defaultPlanBtn: '🔒 По умолчанию',
+        playersTitle: 'Участники', addPlayerBtn: '🔒 + Добавить', restorePlayersBtn: '🔒 Восстановить 37',
+        meTag: 'Я', myLane: 'МОЯ ДОРОЖКА', editAssign: 'Изменить', active: 'Активен', sick: 'Болезнь', left: 'Уехал',
+        games: 'Игр', avg: 'Среднее', best: 'Лучший',
+        rulesTitle: 'Правила и система игры', rulesSubtitle: 'Новогодний боулинг 2026 • 37 игроков • 11 семей',
+        rule1Title: 'Основной принцип (Best Game)', rule1Body: 'В квалификации учитывается <strong class="text-amber-400">лучшая игра (BEST GAME)</strong> каждого игрока. Независимо от того, играет ли человек 1 или 2 часа, шанс есть у всех!',
+        rule2Title: 'Категории и дорожки', rule2AdultsTitle: 'Взрослые (22 игрока)', rule2AdultsBody: 'Играют на отдельных дорожках (макс. 6 человек на дорожку). Имеют собственный фильтр в рейтинге.',
+        rule2KidsTitle: 'Дети/Юниоры (15 игроков)', rule2KidsBody: 'Играют на отдельных дорожках (макс. 6 человек на дорожку). Все игроки независимо от категории могут выйти в финал Топ-6.',
+        rule3Title: 'Расписание (всего 3 часа)',
+        rule3H1Title: '1-й час (14:00–15:00)', rule3H1Badge: '5 дорожек • макс. 6', rule3H1Body: 'Квалификация. Семьи на 1 час (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) играют на <strong class="text-white">дорожке 3 (дети/юниоры)</strong> и <strong class="text-white">дорожке 4 (взрослые)</strong>. На бильярде начинают: <em>Hemolovi</em>, <em>Pancovi</em> и оба ребенка <em>Třasákovi</em> (8 чел.).',
+        rule3H2Title: '2-й час (15:00–16:00)', rule3H2Badge: '5 дорожек • 25 чел.', rule3H2Body: 'Семьи на 1 час заканчивают. Группа с бильярда переходит на освободившиеся <strong class="text-white">дорожки 3 и 4</strong>. Остальные остаются на своих дорожках (0 переходов).',
+        rule3H3Title: '3-й час (16:00–17:00)', rule3H3Badge: '2 дорожки', rule3H3Body: '<strong class="text-white">Дорожка 2</strong> = Финал Топ-6 (общий зачет). <strong class="text-white">Дорожка 3</strong> = Доигрывание 2-го часа для <em>Hemolovi, Pancovi и детей Třasákovi</em> (не прошедших в финал).',
+        rule3PoolTitle: '🎱 Бильярд (14:00–17:00)', rule3PoolBadge: '2 стола', rule3PoolBody: '2 бильярдных стола доступны все 3 часа для семей <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. Во 2-й час столы свободны для игры между бросками (в основном для <em>Akoury</em> и взрослых <em>Třasákovi</em>), в 3-й час — полностью для этих 6 человек.',
+        rule4Title: 'Финал и подведение итогов', rule4Item1: '<strong class="text-sky-400">Итоги по категориям:</strong> Отдельный рейтинг для взрослых и детей/юниоров доступен во вкладке <em>Рейтинг</em> по лучшей игре квалификации.',
+        rule4Item2: '<strong class="text-white">Равенство очков на 6-м месте:</strong> Решает вторая лучшая игра, если определить невозможно — жребий.',
+        rule5Title: 'Оперативные изменения и замены', rule5Body: 'В случае болезни, отъезда или изменений на дорожках организатор (защищено <strong>PIN-кодом</strong>) может в любой момент исключить игрока или добавить следующего по рейтингу в финал.',
+        rule6Title: 'Как пользоваться приложением', rule6Item1: 'Выберите свое имя в <strong class="text-white">«Кто я?»</strong> (верхняя панель).', rule6Item2: 'После игры внесите очки во вкладке <strong class="text-amber-400">Очки</strong> (можно записывать за детей или друзей).', rule6Item3: 'Следите за рейтингом во вкладках <strong class="text-amber-400">Рейтинг</strong> и <strong class="text-amber-400">Финал</strong>.'
+      },
+      fr: {
+        organizer: 'Organisateur', loggedIn: 'Connecté :', notSelected: 'Non choisi', change: 'Changer',
+        navPlayers: 'Joueurs', navLanes: 'Pistes', navScore: 'Score', navLeaderboard: 'Classement', navFinale: 'Finale', navRules: 'Règles',
+        lbTitle: 'Classement en direct', lbDesc: 'Classé selon la <strong class="text-amber-400">meilleure partie (Best Game)</strong>. Le Top 6 général (enfants/juniors inclus) va en finale.',
+        catAll: 'Tous', catAdult: 'Adultes', catChild: 'Enfants/Juniors',
+        scoreTitle: 'Saisir un score', scoreDesc: 'Le joueur connecté est présélectionné. Vous pouvez aussi choisir quelqu’un d’autre.',
+        playerLabel: 'Joueur', selectMe: 'Me choisir', searchPlaceholder: 'Rechercher par nom ou famille...',
+        roundLabel: 'Manche / Partie', pointsLabel: 'Points (0–300)', saveScoreBtn: 'Enregistrer',
+        historyTitle: 'Historique des scores', resetScoresBtn: '🔒 Réinitialiser',
+        finaleTitle: 'Finale Top 6 (16h–17h)', finaleDesc: 'Piste 2 • Les 6 meilleurs joueurs actifs (adultes et enfants/juniors) repartent à 0 point.',
+        addSubBtn: '🔒 + Remplaçant', resetFinaleBtn: '🔒 Réinitialiser',
+        kidsPodiumTitle: 'Podium – Enfants/Juniors', kidsPodiumDesc: 'Classé selon la meilleure partie de qualification.',
+        lanesTitle: 'Plan des pistes', lanesDesc: 'Modifications protégées par le PIN organisateur.', defaultPlanBtn: '🔒 Plan par défaut',
+        playersTitle: 'Participants', addPlayerBtn: '🔒 + Ajouter', restorePlayersBtn: '🔒 Restaurer 37',
+        meTag: 'Moi', myLane: 'MA PISTE', editAssign: 'Modifier', active: 'Actif', sick: 'Malade', left: 'Parti',
+        games: 'Parties', avg: 'Moy.', best: 'Meilleur',
+        rulesTitle: 'Règles et format', rulesSubtitle: 'Bowling du Nouvel An 2026 • 37 joueurs • 11 familles',
+        rule1Title: 'Principe de base (Best Game)', rule1Body: 'En qualification, la <strong class="text-amber-400">meilleure partie (BEST GAME)</strong> de chaque joueur compte. Que l’on joue 1 ou 2 heures, tout le monde a sa chance !',
+        rule2Title: 'Catégories et pistes séparées', rule2AdultsTitle: 'Adultes (22 joueurs)', rule2AdultsBody: 'Jouent sur des pistes séparées (max. 6 personnes par piste). Ils ont leur propre filtre dans le classement.',
+        rule2KidsTitle: 'Enfants/Juniors (15 joueurs)', rule2KidsBody: 'Jouent sur des pistes séparées (max. 6 personnes par piste). Tous les joueurs peuvent accéder à la finale Top 6.',
+        rule3Title: 'Programme (3 heures au total)',
+        rule3H1Title: '1re heure (14h–15h)', rule3H1Badge: '5 pistes • max. 6', rule3H1Body: 'Qualifications. Les familles d’1 h (<em>Kloučkovi, Švarcovi, Mrkvanovi</em>) jouent sur la <strong class="text-white">Piste 3 (enfants/juniors)</strong> et la <strong class="text-white">Piste 4 (adultes)</strong>. Au billard : <em>Hemolovi</em>, <em>Pancovi</em> et les 2 enfants <em>Třasákovi</em> (8 pers.).',
+        rule3H2Title: '2e heure (15h–16h)', rule3H2Badge: '5 pistes • 25 pers.', rule3H2Body: 'Les familles d’1 h terminent. Le groupe du billard passe sur les <strong class="text-white">Pistes 3 et 4</strong> libérées. Les autres restent sur leur piste (0 changement).',
+        rule3H3Title: '3e heure (16h–17h)', rule3H3Badge: '2 pistes', rule3H3Body: '<strong class="text-white">Piste 2</strong> = Finale Top 6 (classement général). <strong class="text-white">Piste 3</strong> = Rattrapage de la 2e heure pour <em>Hemolovi, Pancovi et les enfants Třasákovi</em> (non finalistes).',
+        rule3PoolTitle: '🎱 Billard (14h–17h)', rule3PoolBadge: '2 tables', rule3PoolBody: '2 tables de billard sont disponibles pendant 3 heures pour les familles <em>Akoury, Třasákovi, Hemolovi, Pancovi</em>. Pendant la 2e heure, elles sont libres entre deux lancers (surtout pour <em>Akoury</em> et les adultes <em>Třasákovi</em>), puis à plein temps en 3e heure pour ces 6 personnes.',
+        rule4Title: 'Finale et classement', rule4Item1: '<strong class="text-sky-400">Classement par catégorie :</strong> Des classements séparés pour Adultes et Enfants/Juniors restent disponibles dans <em>Classement</em> selon la meilleure partie.',
+        rule4Item2: '<strong class="text-white">Égalité pour la 6e place :</strong> Départagée par la deuxième meilleure partie, ou par tirage au sort si impossible.',
+        rule5Title: 'Changements et remplacements', rule5Body: 'En cas de maladie, départ ou changement de piste, l’organisateur (protégé par le <strong>PIN organisateur</strong>) peut retirer un joueur ou intégrer le suivant en finale.',
+        rule6Title: 'Comment utiliser l’appli', rule6Item1: 'Choisissez votre nom dans <strong class="text-white">« Qui suis-je ? »</strong> (barre supérieure).', rule6Item2: 'Après chaque partie, saisissez votre score dans <strong class="text-amber-400">Score</strong> (aussi possible pour les enfants ou amis).', rule6Item3: 'Suivez le classement en direct dans <strong class="text-amber-400">Classement</strong> et <strong class="text-amber-400">Finale</strong>.'
+      }
+    };
+
+    let currentLang = localStorage.getItem(LS_LANG_KEY) || 'cs';
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.cs[key] || key;
+    }
+
+    function applyTranslations() {
+      const sel = document.getElementById('lang-select');
+      if (sel) sel.value = currentLang;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[currentLang]?.[key]) el.innerHTML = I18N[currentLang][key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (I18N[currentLang]?.[key]) el.placeholder = I18N[currentLang][key];
+      });
+    }
+
+    window.setLanguage = function(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem(LS_LANG_KEY, lang);
+      applyTranslations();
+      renderAll();
+    };
+
+    const DEFAULT_PLAYERS = [
+      // 1h rodiny
+      { id: 'klouckovi-d1', name: 'Kloučkovi – Dospělý 1', family: 'Kloučkovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'klouckovi-d2', name: 'Kloučkovi – Dospělý 2', family: 'Kloučkovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'klouckovi-t1', name: 'Kloučkovi – Dítě 1', family: 'Kloučkovi', category: 'child', duration: '1h', status: 'active' },
+      { id: 'klouckovi-t2', name: 'Kloučkovi – Dítě 2', family: 'Kloučkovi', category: 'child', duration: '1h', status: 'active' },
+
+      { id: 'svarcovi-d1', name: 'Švarcovi – Dospělý 1', family: 'Švarcovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'svarcovi-d2', name: 'Švarcovi – Dospělý 2', family: 'Švarcovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'svarcovi-t1', name: 'Švarcovi – Dítě 1', family: 'Švarcovi', category: 'child', duration: '1h', status: 'active' },
+      { id: 'svarcovi-t2', name: 'Švarcovi – Dítě 2', family: 'Švarcovi', category: 'child', duration: '1h', status: 'active' },
+
+      { id: 'mrkvanovi-d1', name: 'Mrkvanovi – Dospělý 1', family: 'Mrkvanovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'mrkvanovi-d2', name: 'Mrkvanovi – Dospělý 2', family: 'Mrkvanovi', category: 'adult', duration: '1h', status: 'active' },
+      { id: 'mrkvanovi-t1', name: 'Mrkvanovi – Dítě 1', family: 'Mrkvanovi', category: 'child', duration: '1h', status: 'active' },
+      { id: 'mrkvanovi-t2', name: 'Mrkvanovi – Dítě 2', family: 'Mrkvanovi', category: 'child', duration: '1h', status: 'active' },
+
+      // 2h rodiny
+      { id: 'pancovi-d1', name: 'Pancovi – Dospělý 1', family: 'Pancovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'pancovi-d2', name: 'Pancovi – Dospělý 2', family: 'Pancovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'pancovi-t1', name: 'Pancovi – Dítě 1', family: 'Pancovi', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'hemolovi-d1', name: 'Hemolovi – Dospělý 1', family: 'Hemolovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'hemolovi-d2', name: 'Hemolovi – Dospělý 2', family: 'Hemolovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'hemolovi-t1', name: 'Hemolovi – Dítě 1', family: 'Hemolovi', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'trasakovi-d1', name: 'Třasákovi – Dospělý 1', family: 'Třasákovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'trasakovi-d2', name: 'Třasákovi – Dospělý 2', family: 'Třasákovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'trasakovi-t1', name: 'Třasákovi – Dítě 1', family: 'Třasákovi', category: 'child', duration: '2h', status: 'active' },
+      { id: 'trasakovi-t2', name: 'Třasákovi – Dítě 2', family: 'Třasákovi', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'akoury-d1', name: 'Akoury – Dospělý 1', family: 'Akoury', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'akoury-d2', name: 'Akoury – Dospělý 2', family: 'Akoury', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'akoury-t1', name: 'Akoury – Dítě 1', family: 'Akoury', category: 'child', duration: '2h', status: 'active' },
+      { id: 'akoury-t2', name: 'Akoury – Dítě 2', family: 'Akoury', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'dumetz-d1', name: 'Dumetz – Dospělý 1', family: 'Dumetz', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'dumetz-d2', name: 'Dumetz – Dospělý 2', family: 'Dumetz', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'dumetz-t1', name: 'Dumetz – Dítě 1', family: 'Dumetz', category: 'child', duration: '2h', status: 'active' },
+      { id: 'dumetz-t2', name: 'Dumetz – Dítě 2', family: 'Dumetz', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'nekovarovi-d1', name: 'Nekovarovi – Dospělý 1', family: 'Nekovarovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'nekovarovi-d2', name: 'Nekovarovi – Dospělý 2', family: 'Nekovarovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'nekovarovi-t1', name: 'Nekovarovi – Dítě 1', family: 'Nekovarovi', category: 'child', duration: '2h', status: 'active' },
+
+      { id: 'sankovi-d1', name: 'Šaňkovi – Dospělý 1', family: 'Šaňkovi', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'sankovi-d2', name: 'Šaňkovi – Dospělý 2', family: 'Šaňkovi', category: 'adult', duration: '2h', status: 'active' },
+
+      { id: 'zingorovci-d1', name: 'Zingorovci – Dospělý 1', family: 'Zingorovci', category: 'adult', duration: '2h', status: 'active' },
+      { id: 'zingorovci-d2', name: 'Zingorovci – Dospělý 2', family: 'Zingorovci', category: 'adult', duration: '2h', status: 'active' }
+    ];
+
+    const DEFAULT_LANES = [
+      { id: 'h1-d2', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Dráha 2', category: 'Děti/Junioři', assignment: 'Akoury (2), Nekovarovi (1), Dumetz (2)', playerIds: ['akoury-t1', 'akoury-t2', 'nekovarovi-t1', 'dumetz-t1', 'dumetz-t2'], count: '5' },
+      { id: 'h1-d3', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Dráha 3', category: 'Děti/Junioři', assignment: 'Kloučkovi (2), Švarcovi (2), Mrkvanovi (2)', playerIds: ['klouckovi-t1', 'klouckovi-t2', 'svarcovi-t1', 'svarcovi-t2', 'mrkvanovi-t1', 'mrkvanovi-t2'], count: '6' },
+      { id: 'h1-d4', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Dráha 4', category: 'Dospělí', assignment: 'Kloučkovi (2), Švarcovi (2), Mrkvanovi (2)', playerIds: ['klouckovi-d1', 'klouckovi-d2', 'svarcovi-d1', 'svarcovi-d2', 'mrkvanovi-d1', 'mrkvanovi-d2'], count: '6' },
+      { id: 'h1-d5', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Dráha 5', category: 'Dospělí', assignment: 'Akoury (2), Nekovarovi (2), Zingorovci (2)', playerIds: ['akoury-d1', 'akoury-d2', 'nekovarovi-d1', 'nekovarovi-d2', 'zingorovci-d1', 'zingorovci-d2'], count: '6' },
+      { id: 'h1-d6', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Dráha 6', category: 'Dospělí', assignment: 'Třasákovi (2), Dumetz (2), Šaňkovi (2)', playerIds: ['trasakovi-d1', 'trasakovi-d2', 'dumetz-d1', 'dumetz-d2', 'sankovi-d1', 'sankovi-d2'], count: '6' },
+      { id: 'h1-kul', hourIndex: 1, hourTitle: '1. hodina (14:00–15:00)', laneName: 'Kulečník (start)', category: 'Kulečník', assignment: 'Hemolovi, Pancovi, děti Třasákovi', playerIds: ['hemolovi-d1', 'hemolovi-d2', 'hemolovi-t1', 'pancovi-d1', 'pancovi-d2', 'pancovi-t1', 'trasakovi-t1', 'trasakovi-t2'], count: '8' },
+      { id: 'h2-d2', hourIndex: 2, hourTitle: '2. hodina (15:00–16:00)', laneName: 'Dráha 2', category: 'Děti/Junioři', assignment: 'Zůstávají (0 přesunů)', playerIds: ['akoury-t1', 'akoury-t2', 'nekovarovi-t1', 'dumetz-t1', 'dumetz-t2'], count: '5' },
+      { id: 'h2-d3', hourIndex: 2, hourTitle: '2. hodina (15:00–16:00)', laneName: 'Dráha 3', category: 'Děti/Junioři', assignment: 'Nově z kulečníku', playerIds: ['trasakovi-t1', 'trasakovi-t2', 'pancovi-t1', 'hemolovi-t1'], count: '4' },
+      { id: 'h2-d4', hourIndex: 2, hourTitle: '2. hodina (15:00–16:00)', laneName: 'Dráha 4', category: 'Dospělí', assignment: 'Nově z kulečníku', playerIds: ['pancovi-d1', 'pancovi-d2', 'hemolovi-d1', 'hemolovi-d2'], count: '4' },
+      { id: 'h2-d5', hourIndex: 2, hourTitle: '2. hodina (15:00–16:00)', laneName: 'Dráha 5', category: 'Dospělí', assignment: 'Zůstávají (0 přesunů)', playerIds: ['akoury-d1', 'akoury-d2', 'nekovarovi-d1', 'nekovarovi-d2', 'zingorovci-d1', 'zingorovci-d2'], count: '6' },
+      { id: 'h2-d6', hourIndex: 2, hourTitle: '2. hodina (15:00–16:00)', laneName: 'Dráha 6', category: 'Dospělí', assignment: 'Zůstávají (0 přesunů)', playerIds: ['trasakovi-d1', 'trasakovi-d2', 'dumetz-d1', 'dumetz-d2', 'sankovi-d1', 'sankovi-d2'], count: '6' },
+      { id: 'h3-d2', hourIndex: 3, hourTitle: '3. hodina (16:00–17:00)', laneName: 'Dráha 2', category: 'Finále', assignment: 'Finále TOP 6 (celkové pořadí – dospělí i děti/junioři)', playerIds: [], count: '6' },
+      { id: 'h3-d3', hourIndex: 3, hourTitle: '3. hodina (16:00–17:00)', laneName: 'Dráha 3', category: 'Dohrávka', assignment: 'Dohrávka 2. hod. (nepostupující do finále)', playerIds: ['hemolovi-d1', 'hemolovi-d2', 'hemolovi-t1', 'pancovi-d1', 'pancovi-d2', 'pancovi-t1', 'trasakovi-t1', 'trasakovi-t2'], count: 'max. 6' }
+    ];
+
+    function saveLocalFallback() {
+      if (isCloudMode) return;
+      try {
+        localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify({
+          players: state.players,
+          scores: state.scores,
+          finaleIds: state.finaleIds,
+          lanes: state.lanes
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = localStorage.getItem(LS_FALLBACK_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.players = Array.isArray(parsed.players) && parsed.players.length ? parsed.players : [...DEFAULT_PLAYERS];
+          state.scores = Array.isArray(parsed.scores) ? parsed.scores : [];
+          state.finaleIds = Array.isArray(parsed.finaleIds) ? parsed.finaleIds : [];
+          state.lanes = Array.isArray(parsed.lanes) && parsed.lanes.length ? parsed.lanes : [...DEFAULT_LANES];
+          return;
+        }
+      } catch (e) {}
+      state.players = [...DEFAULT_PLAYERS];
+      state.lanes = [...DEFAULT_LANES];
+    }
+
+    function setSyncBadge(text, colorClass) {
+      const el = document.getElementById('sync-status');
+      if (!el) return;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${colorClass}"></span>${text}`;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    async function saveCloudState() {
+      saveLocalFallback();
+      if (!isCloudMode || !supabase) return;
+      try {
+        const payload = {
+          id: SUPABASE_ROW_ID,
+          data: {
+            players: state.players,
+            scores: state.scores,
+            finaleIds: state.finaleIds,
+            lanes: state.lanes
+          },
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await supabase.from(SUPABASE_TABLE).upsert(payload, { onConflict: 'id' });
+        if (error) {
+          console.error('Supabase save error:', error);
+          setSyncBadge('Chyba uložení', 'bg-rose-400');
+          showToast('Nepodařilo se uložit do Supabase.');
+        } else {
+          setSyncBadge('Live', 'bg-emerald-400');
+        }
+      } catch (e) {
+        console.error('Supabase save exception:', e);
+        setSyncBadge('Offline', 'bg-rose-400');
+      }
+    }
+
+    async function loadCloudState(silent = false) {
+      if (!supabase) return false;
+      try {
+        const { data, error } = await supabase
+          .from(SUPABASE_TABLE)
+          .select('data')
+          .eq('id', SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (error) {
+          console.error('Supabase load error:', error);
+          if (!silent) setSyncBadge('Offline', 'bg-rose-400');
+          return false;
+        }
+
+        if (data && data.data) {
+          const d = data.data;
+          state.players = Array.isArray(d.players) && d.players.length ? d.players : [...DEFAULT_PLAYERS];
+          state.scores = Array.isArray(d.scores) ? d.scores : [];
+          state.scores.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          state.finaleIds = Array.isArray(d.finaleIds) ? d.finaleIds : [];
+          state.lanes = Array.isArray(d.lanes) && d.lanes.length ? d.lanes : [...DEFAULT_LANES];
+          saveLocalFallback();
+          renderAll();
+        } else {
+          // První spuštění – založíme výchozí stav do Supabase
+          state.players = [...DEFAULT_PLAYERS];
+          state.scores = [];
+          state.finaleIds = [];
+          state.lanes = [...DEFAULT_LANES];
+          await saveCloudState();
+          renderAll();
+        }
+        setSyncBadge('Live', 'bg-emerald-400');
+        return true;
+      } catch (e) {
+        console.error('Supabase load exception:', e);
+        if (!silent) setSyncBadge('Offline', 'bg-rose-400');
+        return false;
+      }
+    }
+
+    async function initApp() {
+      loadLocalFallback();
+      renderAll();
+
+      // Pokud ještě není vybrán přihlášený uživatel, zobrazíme modal "Kdo jsem?"
+      if (!state.currentUserId) {
+        setTimeout(() => openWhoAmIModal(true), 200);
+      }
+
+      try {
+        supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        isCloudMode = true;
+        const ok = await loadCloudState();
+
+        if (ok) {
+          // Živá synchronizace přes Supabase Realtime
+          supabase
+            .channel('bowling-state-channel')
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: SUPABASE_TABLE, filter: `id=eq.${SUPABASE_ROW_ID}` },
+              () => {
+                loadCloudState(true);
+              }
+            )
+            .subscribe();
+
+          // Záložní občasné obnovení pro případ, že v Supabase není zapnutá Realtime replikace
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(() => loadCloudState(true), 15000);
+        }
+      } catch (e) {
+        console.error('Supabase init error:', e);
+        setSyncBadge('Lokální', 'bg-amber-400');
+      }
+    }
+
+    async function seedDefaultPlayers() {
+      state.players = [...DEFAULT_PLAYERS];
+      await saveCloudState();
+      renderAll();
+    }
+
+    async function seedDefaultLanes() {
+      state.lanes = [...DEFAULT_LANES];
+      await saveCloudState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 2. REŽIM ORGANIZÁTORA (2MÍSTNÝ PIN)
+    // =========================================================================
+    function updateOrganizerUI() {
+      const btn = document.getElementById('org-toggle-btn');
+      const icon = document.getElementById('org-lock-icon');
+      if (isOrganizerUnlocked) {
+        icon.textContent = '🔓';
+        btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all shrink-0 flex items-center gap-1.5 bg-amber-500/20 border-amber-500/50 text-amber-300';
+      } else {
+        icon.textContent = '🔒';
+        btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all shrink-0 flex items-center gap-1.5 bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
+      }
+    }
+
+    window.toggleOrganizerMode = function() {
+      if (isOrganizerUnlocked) {
+        isOrganizerUnlocked = false;
+        updateOrganizerUI();
+        renderAll();
+        showToast('Režim organizátora uzamčen.');
+      } else {
+        requireOrganizer(() => {
+          showToast('Režim organizátora odemčen!');
+        });
+      }
+    };
+
+    window.requireOrganizer = function(callback) {
+      if (isOrganizerUnlocked) {
+        callback();
+        return;
+      }
+      pendingOrgAction = callback;
+      openPinModal('Odemknout režim organizátora', 'Zadej 2místný PIN organizátora.', (ok) => {
+        if (ok) {
+          isOrganizerUnlocked = true;
+          updateOrganizerUI();
+          renderAll();
+          if (pendingOrgAction) {
+            const fn = pendingOrgAction;
+            pendingOrgAction = null;
+            fn();
+          }
+        }
+      });
+    };
+
+    function openPinModal(title, descriptionHtml, onResult) {
+      openModal(title, `
+        <form onsubmit="handlePinSubmit(event)" class="space-y-4">
+          <p class="text-xs text-slate-300 leading-relaxed">${descriptionHtml}</p>
+          <div>
+            <input type="password" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" id="pin-input" required placeholder="••"
+              class="w-full text-center tracking-[0.6em] text-2xl font-black py-3 rounded-xl bg-slate-950 border border-slate-700 text-amber-400 focus:outline-none focus:border-amber-500" />
+            <p id="pin-error" class="text-xs text-rose-400 font-semibold mt-1.5 hidden">Nesprávný PIN. Zkus to znovu.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Zrušit</button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl gold-gradient text-slate-950 font-extrabold text-xs">Potvrdit PIN</button>
+          </div>
+        </form>
+      `);
+      window.__pinCallback = onResult;
+      setTimeout(() => document.getElementById('pin-input')?.focus(), 100);
+    }
+
+    window.handlePinSubmit = function(e) {
+      e.preventDefault();
+      const val = (document.getElementById('pin-input')?.value || '').trim();
+      const errEl = document.getElementById('pin-error');
+      if (val === ORG_PIN) {
+        closeModal();
+        if (window.__pinCallback) window.__pinCallback(true);
+      } else {
+        errEl.classList.remove('hidden');
+        document.getElementById('pin-input').value = '';
+        document.getElementById('pin-input').focus();
+      }
+    };
+
+    // =========================================================================
+    // 3. PŘIHLÁŠENÍ „KDO JSEM?“
+    // =========================================================================
+    function updateCurrentUserLabel() {
+      const el = document.getElementById('current-user-label');
+      const p = state.players.find(x => x.id === state.currentUserId);
+      el.textContent = p ? p.name : t('notSelected');
+    }
+
+    window.openWhoAmIModal = function(isFirstTime = false) {
+      openModal(isFirstTime ? 'Vítej! Kdo jsi?' : 'Změnit přihlášeného hráče', `
+        <div class="space-y-3">
+          <p class="text-xs text-slate-400">Vyber své jméno ze seznamu. Při zadávání bodů budeš automaticky předvyplněn (ale můžeš zapsat body i za jiné).</p>
+          <input type="text" id="whoami-search" oninput="renderWhoAmIList()" placeholder="Hledat jméno nebo rodinu..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+          <div id="whoami-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+      `);
+      renderWhoAmIList();
+    };
+
+    window.renderWhoAmIList = function() {
+      const search = (document.getElementById('whoami-search')?.value || '').toLowerCase();
+      const list = document.getElementById('whoami-list');
+      if (!list) return;
+
+      const filtered = state.players
+        .filter(p => p.name.toLowerCase().includes(search) || p.family.toLowerCase().includes(search))
+        .sort((a, b) => a.family.localeCompare(b.family, 'cs') || a.name.localeCompare(b.name, 'cs'));
+
+      const groups = {};
+      for (const p of filtered) {
+        if (!groups[p.family]) groups[p.family] = [];
+        groups[p.family].push(p);
+      }
+
+      list.innerHTML = Object.keys(groups).map(family => `
+        <div class="space-y-1">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400/90 px-1 pt-1">${escapeHtml(family)}</div>
+          ${groups[family].map(p => `
+            <button onclick="selectWhoAmI('${p.id}')" class="w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-colors ${
+              state.currentUserId === p.id
+                ? 'bg-amber-500/20 border-amber-500 text-white'
+                : 'bg-slate-950 border-slate-800 hover:bg-slate-800 text-slate-200'
+            }">
+              <span class="text-sm font-semibold">${escapeHtml(p.name)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">${p.category === 'adult' ? 'Dospělý' : 'Dítě/Junior'}</span>
+            </button>
+          `).join('')}
+        </div>
+      `).join('');
+    };
+
+    window.selectWhoAmI = function(playerId) {
+      state.currentUserId = playerId;
+      localStorage.setItem(LS_USER_KEY, playerId);
+      closeModal();
+      renderAll();
+      const p = state.players.find(x => x.id === playerId);
+      if (p) showToast(`Přihlášen jako ${p.name}`);
+    };
+
+    window.selectCurrentUserInScoreForm = function() {
+      if (!state.currentUserId) {
+        openWhoAmIModal();
+        return;
+      }
+      const select = document.getElementById('score-player-select');
+      if (select && [...select.options].some(o => o.value === state.currentUserId)) {
+        select.value = state.currentUserId;
+        showToast('Předvybráno tvoje jméno.');
+      }
+    };
+
+    // =========================================================================
+    // 4. VÝPOČTY ŽEBŘÍČKU A FINÁLE
+    // =========================================================================
+    function getPlayerStats(playerId, roundFilter = 'qual') {
+      const playerScores = state.scores.filter(s => {
+        if (s.playerId !== playerId) return false;
+        if (roundFilter === 'qual') return s.round !== 'Finále';
+        if (roundFilter === 'finale') return s.round === 'Finále';
+        return true;
+      });
+      if (playerScores.length === 0) {
+        return { games: 0, best: 0, avg: 0, total: 0, scores: [] };
+      }
+      const values = playerScores.map(s => Number(s.score) || 0);
+      const best = Math.max(...values);
+      const total = values.reduce((a, b) => a + b, 0);
+      const avg = Math.round((total / values.length) * 10) / 10;
+      return { games: values.length, best, avg, total, scores: playerScores };
+    }
+
+    function getRankedPlayers(category) {
+      return state.players
+        .filter(p => category === 'all' ? true : p.category === category)
+        .map(p => ({ ...p, stats: getPlayerStats(p.id, 'qual') }))
+        .sort((a, b) => {
+          const aActive = a.status === 'active' ? 1 : 0;
+          const bActive = b.status === 'active' ? 1 : 0;
+          if (aActive !== bActive) return bActive - aActive;
+          if (b.stats.best !== a.stats.best) return b.stats.best - a.stats.best;
+          if (b.stats.avg !== a.stats.avg) return b.stats.avg - a.stats.avg;
+          return a.name.localeCompare(b.name, 'cs');
+        });
+    }
+
+    function getFinalists() {
+      const rankedAll = getRankedPlayers('all').filter(p => p.status === 'active' && p.stats.best > 0);
+      if (state.finaleIds && state.finaleIds.length > 0) {
+        const manual = state.finaleIds
+          .map(id => state.players.find(p => p.id === id))
+          .filter(p => p && p.status === 'active');
+        for (const cand of rankedAll) {
+          if (manual.length >= 6) break;
+          if (!manual.some(m => m.id === cand.id)) manual.push(cand);
+        }
+        return manual;
+      }
+      return rankedAll.slice(0, 6);
+    }
+
+    // =========================================================================
+    // 5. RENDEROVÁNÍ VŠECH ZÁLOŽEK
+    // =========================================================================
+    function renderAll() {
+      applyTranslations();
+      updateOrganizerUI();
+      updateCurrentUserLabel();
+      renderLeaderboard();
+      renderScoreSelect();
+      renderScoresHistory();
+      renderFinale();
+      renderLanes();
+      renderPlayers();
+    }
+
+    window.switchTab = function(tabName) {
+      state.currentTab = tabName;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-400');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.setLeaderboardCategory = function(cat) {
+      state.leaderboardCategory = cat;
+      const btnAll = document.getElementById('btn-cat-all');
+      const btnA = document.getElementById('btn-cat-adult');
+      const btnC = document.getElementById('btn-cat-child');
+      const activeCls = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow';
+      const inactiveCls = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-400 hover:text-white';
+      btnAll.className = cat === 'all' ? activeCls : inactiveCls;
+      btnA.className = cat === 'adult' ? activeCls : inactiveCls;
+      btnC.className = cat === 'child' ? activeCls : inactiveCls;
+      renderLeaderboard();
+    };
+
+    function renderLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      const ranked = getRankedPlayers(state.leaderboardCategory);
+      const finalistIds = new Set(getFinalists().map(f => f.id));
+
+      if (ranked.length === 0) {
+        container.innerHTML = `<p class="text-center text-slate-400 text-sm py-6">Žádní hráči v této kategorii.</p>`;
+        return;
+      }
+
+      let activeRank = 0;
+      container.innerHTML = ranked.map(p => {
+        const isActive = p.status === 'active';
+        const hasScore = p.stats.best > 0;
+        if (isActive && hasScore) activeRank++;
+        const isFinalist = isActive && finalistIds.has(p.id);
+        const isMe = p.id === state.currentUserId;
+        const statusLabel = p.status === 'sick' ? 'Nemoc' : p.status === 'left' ? 'Odjel' : '';
+        const catBadge = state.leaderboardCategory === 'all'
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${p.category === 'adult' ? 'bg-slate-800 text-slate-300' : 'bg-sky-500/15 text-sky-300'}">${p.category === 'adult' ? 'Dospělý' : 'Dítě/Junior'}</span>`
+          : '';
+
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl border transition-all ${
+            !isActive
+              ? 'bg-slate-950/60 border-slate-800/60 opacity-60'
+              : isMe
+                ? 'bg-sky-500/10 border-sky-500/40'
+                : isFinalist
+                  ? 'bg-amber-500/10 border-amber-500/40'
+                  : 'bg-slate-950 border-slate-800'
+          }">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                !isActive || !hasScore ? 'bg-slate-800 text-slate-500'
+                : activeRank === 1 ? 'bg-amber-400 text-slate-950'
+                : activeRank === 2 ? 'bg-slate-300 text-slate-950'
+                : activeRank === 3 ? 'bg-amber-700 text-white'
+                : 'bg-slate-800 text-slate-300'
+              }">
+                ${isActive && hasScore ? activeRank + '.' : '–'}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</span>
+                  ${catBadge}
+                  ${isMe ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Já</span>' : ''}
+                  ${isFinalist ? '<span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-amber-500 text-slate-950">FINÁLE</span>' : ''}
+                  ${!isActive ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">${statusLabel}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  Her: <strong class="text-slate-200">${p.stats.games}</strong> • Průměr: <strong class="text-slate-200">${p.stats.avg}</strong> • ${p.duration}
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-lg font-black leading-none ${isFinalist ? 'text-amber-400' : 'text-white'}">${p.stats.best}</div>
+              <div class="text-[10px] text-slate-500 uppercase font-semibold mt-0.5">Best</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderScoreSelect() {
+      const search = (document.getElementById('score-player-search')?.value || '').toLowerCase();
+      const select = document.getElementById('score-player-select');
+      const currentVal = select.value;
+
+      const filtered = state.players
+        .filter(p => p.name.toLowerCase().includes(search) || p.family.toLowerCase().includes(search))
+        .sort((a, b) => a.family.localeCompare(b.family, 'cs') || a.name.localeCompare(b.name, 'cs'));
+
+      const groups = {};
+      for (const p of filtered) {
+        if (!groups[p.family]) groups[p.family] = [];
+        groups[p.family].push(p);
+      }
+
+      select.innerHTML = Object.keys(groups).map(family => `
+        <optgroup label="${escapeHtml(family)}">
+          ${groups[family].map(p => `
+            <option value="${p.id}">${escapeHtml(p.name)} (${p.category === 'adult' ? 'Dospělý' : 'Dítě/Junior'}${p.status !== 'active' ? ' - ' + (p.status === 'sick' ? 'Nemoc' : 'Odjel') : ''})</option>
+          `).join('')}
+        </optgroup>
+      `).join('');
+
+      if (currentVal && [...select.options].some(o => o.value === currentVal)) {
+        select.value = currentVal;
+      } else if (state.currentUserId && [...select.options].some(o => o.value === state.currentUserId)) {
+        select.value = state.currentUserId;
+      }
+      updateAvailableRounds();
+    }
+
+    function updateAvailableRounds() {
+      const playerId = document.getElementById('score-player-select')?.value;
+      const roundSelect = document.getElementById('score-round');
+      if (!roundSelect) return;
+
+      const allRounds = [
+        { value: 'Hra 1', label: 'Kvalifikace – Hra 1' },
+        { value: 'Hra 2', label: 'Kvalifikace – Hra 2' },
+        { value: 'Hra 3', label: 'Kvalifikace – Hra 3' },
+        { value: 'Hra 4', label: 'Kvalifikace – Hra 4' },
+        { value: 'Finále', label: 'Finále (3. hodina)' }
+      ];
+
+      const usedRounds = new Set(
+        state.scores.filter(s => s.playerId === playerId).map(s => s.round)
+      );
+
+      const available = allRounds.filter(r => !usedRounds.has(r.value));
+      const submitBtn = document.getElementById('score-submit-btn');
+
+      if (available.length === 0) {
+        roundSelect.innerHTML = `<option value="">Všechna kola už jsou zadaná</option>`;
+        roundSelect.disabled = true;
+        if (submitBtn) submitBtn.disabled = true;
+      } else {
+        roundSelect.disabled = false;
+        if (submitBtn) submitBtn.disabled = false;
+        roundSelect.innerHTML = available
+          .map(r => `<option value="${r.value}">${r.label}</option>`)
+          .join('');
+      }
+    }
+
+    function renderScoresHistory() {
+      const container = document.getElementById('scores-history-list');
+      document.getElementById('scores-count').textContent = `${state.scores.length} záznamů`;
+
+      if (state.scores.length === 0) {
+        container.innerHTML = `<p class="text-center text-slate-500 text-xs py-6">Zatím nebyly zadány žádné body.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.scores.map(s => {
+        const player = state.players.find(p => p.id === s.playerId);
+        const name = player ? player.name : 'Neznámý hráč';
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">${escapeHtml(name)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(s.round)}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-base font-black text-amber-400">${s.score}</span>
+              <button onclick="openEditScoreModal('${s.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold">Upravit</button>
+              <button onclick="requireOrganizer(() => deleteScore('${s.id}'))" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] font-semibold" title="Smazat (vyžaduje PIN)">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFinale() {
+      const finalists = getFinalists();
+      const finaleRanked = finalists.map(p => {
+        const finScore = getPlayerStats(p.id, 'finale');
+        const qualScore = getPlayerStats(p.id, 'qual');
+        return { ...p, finBest: finScore.best, finGames: finScore.games, qualBest: qualScore.best };
+      }).sort((a, b) => b.finBest - a.finBest || b.qualBest - a.qualBest);
+
+      const podiumA = document.getElementById('finale-podium-adults');
+      podiumA.innerHTML = [1, 0, 2].map(idx => {
+        const p = finaleRanked[idx];
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+        const height = idx === 0 ? 'bg-amber-500/20 border-amber-400/50' : 'bg-slate-950 border-slate-800';
+        return `
+          <div class="p-2.5 rounded-xl border text-center flex flex-col justify-center ${height}">
+            <div class="text-xl mb-1">${medal}</div>
+            <div class="text-xs font-bold text-white truncate">${p ? escapeHtml(p.name) : '–'}</div>
+            <div class="text-base font-black text-amber-400">${p ? p.finBest : 0} b.</div>
+          </div>
+        `;
+      }).join('');
+
+      const list = document.getElementById('finale-list');
+      let finRank = 0;
+      list.innerHTML = finaleRanked.map(p => {
+        const hasFinScore = p.finBest > 0;
+        if (hasFinScore) finRank++;
+        return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 h-7 rounded-lg ${hasFinScore ? 'bg-amber-500/20 text-amber-400' : 'bg-slate-800 text-slate-500'} flex items-center justify-center text-xs font-black shrink-0">${hasFinScore ? finRank + '.' : '–'}</span>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-400">Kvalifikace Best: <strong class="text-slate-200">${p.qualBest}</strong></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-auto">
+            <input type="number" min="0" max="300" value="${p.finGames > 0 ? p.finBest : ''}" placeholder="Skóre"
+              onchange="handleFinaleScoreInput('${p.id}', this.value)"
+              class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-center text-sm font-bold text-amber-400 focus:outline-none focus:border-amber-500" />
+            <button onclick="requireOrganizer(() => removeFinalist('${p.id}'))" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-xs font-bold">
+              🔒 Vyřadit
+            </button>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function renderLanes() {
+      const container = document.getElementById('lanes-container');
+      const hours = [1, 2, 3];
+      const defaultMap = new Map(DEFAULT_LANES.map(d => [d.id, d]));
+
+      container.innerHTML = hours.map(hIdx => {
+        const items = state.lanes.filter(l => l.hourIndex === hIdx);
+        if (items.length === 0) return '';
+        return `
+          <div class="space-y-2.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400 px-0.5">${escapeHtml(items[0].hourTitle)}</h3>
+            <div class="grid grid-cols-1 gap-3">
+              ${items.map(l => {
+                // Finále TOP 6 se na Dráze 2 vypisuje dynamicky podle aktuálních finalistů
+                let ids = [];
+                if (l.id === 'h3-d2') {
+                  ids = getFinalists().map(f => f.id);
+                } else if (Array.isArray(l.playerIds) && l.playerIds.length > 0) {
+                  ids = l.playerIds;
+                } else if (defaultMap.get(l.id)?.playerIds) {
+                  ids = defaultMap.get(l.id).playerIds;
+                }
+
+                const playersOnLane = ids
+                  .map(id => state.players.find(p => p.id === id))
+                  .filter(Boolean);
+                const isMyLane = state.currentUserId && ids.includes(state.currentUserId);
+
+                return `
+                <div class="p-3.5 rounded-2xl border flex flex-col gap-2.5 transition-colors ${
+                  isMyLane
+                    ? 'bg-sky-500/10 border-sky-500/40 shadow-md shadow-sky-950/40'
+                    : 'bg-slate-950 border-slate-800'
+                }">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center flex-wrap gap-1.5 min-w-0">
+                      <span class="font-extrabold text-sm sm:text-base text-white">${escapeHtml(l.laneName)}</span>
+                      <span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-slate-800 text-slate-300">${escapeHtml(l.category)}</span>
+                      ${isMyLane ? '<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-sky-500 text-slate-950">MOJE DRÁHA</span>' : ''}
+                    </div>
+                    <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 shrink-0">${escapeHtml(String(l.count))} os.</span>
+                  </div>
+
+                  ${playersOnLane.length > 0 ? `
+                    <div class="flex flex-wrap gap-1.5">
+                      ${playersOnLane.map(p => {
+                        const isMe = p.id === state.currentUserId;
+                        return `
+                          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                            isMe
+                              ? 'bg-sky-500 text-slate-950 border-sky-300 font-extrabold shadow-sm'
+                              : p.status !== 'active'
+                                ? 'bg-slate-900/60 text-slate-500 border-slate-800 line-through'
+                                : 'bg-slate-900 text-slate-200 border-slate-800'
+                          }">
+                            ${escapeHtml(p.name)}
+                            ${isMe ? '<span class="text-[10px] font-black uppercase">(Já)</span>' : ''}
+                          </span>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : `
+                    <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(l.assignment)}</p>
+                  `}
+
+                  <button onclick="requireOrganizer(() => openEditLaneModal('${l.id}'))" class="self-end text-[11px] font-semibold text-amber-400 hover:underline pt-0.5">
+                    ${isOrganizerUnlocked ? '✏️ Upravit obsazení' : '🔒 Upravit obsazení'}
+                  </button>
+                </div>
+              `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPlayers() {
+      const search = (document.getElementById('players-search')?.value || '').toLowerCase();
+      const container = document.getElementById('players-list');
+
+      const total = state.players.length;
+      const activeCount = state.players.filter(p => p.status === 'active').length;
+      const adults = state.players.filter(p => p.category === 'adult').length;
+      const children = state.players.filter(p => p.category === 'child').length;
+      document.getElementById('players-summary-text').textContent =
+        `Celkem ${total} hráčů (${adults} dospělých, ${children} dětí/juniorů) • Aktivních: ${activeCount}`;
+
+      const filtered = state.players
+        .filter(p => p.name.toLowerCase().includes(search) || p.family.toLowerCase().includes(search))
+        .sort((a, b) => a.family.localeCompare(b.family, 'cs') || a.name.localeCompare(b.name, 'cs'));
+
+      container.innerHTML = filtered.map(p => {
+        const statusBadge = p.status === 'active'
+          ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Aktivní</span>'
+          : p.status === 'sick'
+            ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300">Nemoc</span>'
+            : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300">Odjel dříve</span>';
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</span>
+                ${statusBadge}
+              </div>
+              <div class="text-[11px] text-slate-400">
+                ${escapeHtml(p.family)} • ${p.category === 'adult' ? 'Dospělý' : 'Dítě/Junior'} • ${p.duration}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <!-- Přejmenování přístupné všem bez PINu -->
+              <button onclick="openRenamePlayerModal('${p.id}')" title="Přejmenovat hráče" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">
+                ✏️
+              </button>
+              <!-- Ostatní úpravy za PINem -->
+              <button onclick="requireOrganizer(() => openEditPlayerOrgModal('${p.id}'))" title="Nastavení (PIN)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300">
+                ${isOrganizerUnlocked ? '⚙️' : '🔒'}
+              </button>
+              <!-- Mazání VŽDY s potvrzovacím dotazem A 2místným PINem -->
+              <button onclick="confirmDeletePlayerWithPin('${p.id}')" title="Smazat hráče" class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-xs font-semibold text-rose-300">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. AKCE A OPERATIVNÍ ÚPRAVY
+    // =========================================================================
+    document.getElementById('score-player-search').addEventListener('input', renderScoreSelect);
+    document.getElementById('score-player-select').addEventListener('change', updateAvailableRounds);
+    document.getElementById('players-search').addEventListener('input', renderPlayers);
+
+    document.getElementById('score-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const playerId = document.getElementById('score-player-select').value;
+      const round = document.getElementById('score-round').value;
+      const scoreVal = Number(document.getElementById('score-value').value);
+      if (!playerId || isNaN(scoreVal) || scoreVal < 0 || scoreVal > 300) return;
+
+      const entry = { id: 's-' + Date.now() + '-' + Math.floor(Math.random() * 1000), playerId, round, score: scoreVal, createdAt: Date.now() };
+      state.scores.unshift(entry);
+      renderAll();
+      await saveCloudState();
+      document.getElementById('score-value').value = '';
+      showToast('Body uloženy!');
+    });
+
+    window.handleFinaleScoreInput = function(playerId, val) {
+      if (playerId === state.currentUserId || isOrganizerUnlocked) {
+        saveQuickFinaleScore(playerId, val);
+      } else {
+        requireOrganizer(() => saveQuickFinaleScore(playerId, val));
+      }
+    };
+
+    async function saveQuickFinaleScore(playerId, val) {
+      const scoreVal = Number(val);
+      if (val === '' || isNaN(scoreVal) || scoreVal < 0 || scoreVal > 300) return;
+
+      const existing = state.scores.find(s => s.playerId === playerId && s.round === 'Finále');
+      if (existing) {
+        existing.score = scoreVal;
+      } else {
+        state.scores.unshift({ id: 's-' + Date.now() + '-' + Math.floor(Math.random() * 1000), playerId, round: 'Finále', score: scoreVal, createdAt: Date.now() });
+      }
+      renderAll();
+      await saveCloudState();
+      showToast('Finálové skóre uloženo!');
+    }
+
+    window.removeFinalist = async function(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+      p.status = 'left';
+      if (state.finaleIds.includes(playerId)) {
+        state.finaleIds = state.finaleIds.filter(id => id !== playerId);
+      }
+      renderAll();
+      await saveCloudState();
+      showToast(`${p.name} vyřazen, doplněn další v pořadí.`);
+    };
+
+    window.resetFinaleSelection = async function() {
+      state.finaleIds = [];
+      renderAll();
+      await saveCloudState();
+      showToast('Finálová šestice resetována na automatický výběr.');
+    };
+
+    window.deleteScore = async function(scoreId) {
+      state.scores = state.scores.filter(s => s.id !== scoreId);
+      renderAll();
+      await saveCloudState();
+      showToast('Záznam smazán.');
+    };
+
+    window.confirmResetAllScores = function() {
+      openModal('Reset všech výsledků', `
+        <div class="space-y-4">
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Opravdu chceš <strong class="text-rose-400">trvale smazat všechny zadané body</strong> (kvalifikace i finále)?<br>
+            <span class="text-slate-400">Seznam hráčů a rozpis drah zůstanou zachovány.</span>
+          </p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Zrušit</button>
+            <button onclick="resetAllScoresNow()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs">Smazat vše</button>
+          </div>
+        </div>
+      `);
+    };
+
+    window.resetAllScoresNow = async function() {
+      state.scores = [];
+      state.finaleIds = [];
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Všechny výsledky byly vynulovány!');
+    };
+
+    window.confirmDeletePlayerWithPin = function(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+      openPinModal(
+        'Smazat hráče',
+        `Opravdu chceš trvale smazat hráče <strong class="text-white">${escapeHtml(p.name)}</strong>?<br><span class="text-slate-400">Pro potvrzení zadej 2místný PIN organizátora.</span>`,
+        async (ok) => {
+          if (!ok) return;
+          state.players = state.players.filter(x => x.id !== playerId);
+          if (state.currentUserId === playerId) {
+            state.currentUserId = null;
+            localStorage.removeItem(LS_USER_KEY);
+          }
+          renderAll();
+          await saveCloudState();
+          showToast(`Hráč ${p.name} byl smazán.`);
+        }
+      );
+    };
+
+    window.confirmRestoreDefaultPlayers = function() {
+      openModal('Obnovit výchozí seznam 37 hráčů', `
+        <div class="space-y-4">
+          <p class="text-xs text-slate-300 leading-relaxed">Tímto se do seznamu vrátí všichni původní hráči z 11 rodin (včetně případně omylem smazaného hráče). Zadané body zůstanou zachovány.</p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Zrušit</button>
+            <button onclick="restoreDefaultPlayersNow()" class="flex-1 py-2.5 rounded-xl gold-gradient text-slate-950 font-extrabold text-xs">Obnovit</button>
+          </div>
+        </div>
+      `);
+    };
+
+    window.restoreDefaultPlayersNow = async function() {
+      await seedDefaultPlayers();
+      closeModal();
+      showToast('Výchozí seznam 37 hráčů byl obnoven!');
+    };
+
+    window.resetLanesToDefault = async function() {
+      await seedDefaultLanes();
+      showToast('Rozpis drah obnoven.');
+    };
+
+    // =========================================================================
+    // 7. MODÁLNÍ OKNA
+    // =========================================================================
+    function openModal(title, html) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    window.closeModal = function() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    };
+
+    // Přejmenování hráče (přístupné všem bez PINu)
+    window.openRenamePlayerModal = function(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+      openModal('Přejmenovat hráče', `
+        <form onsubmit="submitRenamePlayer(event, '${p.id}')" class="space-y-3">
+          <p class="text-xs text-slate-400">Uprav jméno (např. na křestní jméno). Rodina a kategorie zůstanou zachovány.</p>
+          <input type="text" id="rename-p-input" value="${escapeHtml(p.name)}" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm">Uložit jméno</button>
+        </form>
+      `);
+    };
+
+    window.submitRenamePlayer = async function(e, playerId) {
+      e.preventDefault();
+      const name = document.getElementById('rename-p-input').value.trim();
+      if (!name) return;
+      const p = state.players.find(x => x.id === playerId);
+      if (p) p.name = name;
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Jméno upraveno.');
+    };
+
+    window.openEditScoreModal = function(scoreId) {
+      const s = state.scores.find(x => x.id === scoreId);
+      if (!s) return;
+      openModal('Upravit body', `
+        <form onsubmit="submitEditScore(event, '${s.id}')" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Kolo</label>
+            <select id="edit-score-round" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+              ${['Hra 1', 'Hra 2', 'Hra 3', 'Hra 4', 'Finále'].map(r => `<option value="${r}" ${s.round === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Body (0–300)</label>
+            <input type="number" id="edit-score-val" min="0" max="300" value="${s.score}" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-base font-bold text-amber-400" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm">Uložit změnu</button>
+        </form>
+      `);
+    };
+
+    window.submitEditScore = async function(e, scoreId) {
+      e.preventDefault();
+      const round = document.getElementById('edit-score-round').value;
+      const score = Number(document.getElementById('edit-score-val').value);
+      const s = state.scores.find(x => x.id === scoreId);
+      if (s) { s.round = round; s.score = score; }
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Záznam upraven.');
+    };
+
+    window.openAddPlayerModal = function() {
+      openModal('Přidat nového hráče', `
+        <form onsubmit="submitAddPlayer(event)" class="space-y-3">
+          <input type="text" id="new-p-name" required placeholder="Jméno (např. Jan Novák)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+          <input type="text" id="new-p-family" required placeholder="Rodina (např. Novákovi)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="new-p-cat" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+              <option value="adult">Dospělý</option>
+              <option value="child">Dítě/Junior</option>
+            </select>
+            <select id="new-p-dur" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+              <option value="2h">2 hodiny</option>
+              <option value="1h">1 hodina</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm">Přidat hráče</button>
+        </form>
+      `);
+    };
+
+    window.submitAddPlayer = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-p-name').value.trim();
+      const family = document.getElementById('new-p-family').value.trim();
+      const category = document.getElementById('new-p-cat').value;
+      const duration = document.getElementById('new-p-dur').value;
+      const id = 'p-' + Date.now();
+      state.players.push({ id, name, family, category, duration, status: 'active' });
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Hráč přidán.');
+    };
+
+    window.openEditPlayerOrgModal = function(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+      openModal('Nastavení hráče (Organizátor)', `
+        <form onsubmit="submitEditPlayerOrg(event, '${p.id}')" class="space-y-3">
+          <input type="text" id="edit-p-name" value="${escapeHtml(p.name)}" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+          <input type="text" id="edit-p-family" value="${escapeHtml(p.family)}" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="edit-p-cat" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+              <option value="adult" ${p.category === 'adult' ? 'selected' : ''}>Dospělý</option>
+              <option value="child" ${p.category === 'child' ? 'selected' : ''}>Dítě/Junior</option>
+            </select>
+            <select id="edit-p-dur" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+              <option value="2h" ${p.duration === '2h' ? 'selected' : ''}>2 hodiny</option>
+              <option value="1h" ${p.duration === '1h' ? 'selected' : ''}>1 hodina</option>
+            </select>
+          </div>
+          <select id="edit-p-status" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+            <option value="active" ${p.status === 'active' ? 'selected' : ''}>Aktivní</option>
+            <option value="sick" ${p.status === 'sick' ? 'selected' : ''}>Nemoc / Odhlášen</option>
+            <option value="left" ${p.status === 'left' ? 'selected' : ''}>Odjel dříve</option>
+          </select>
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm">Uložit změny</button>
+        </form>
+      `);
+    };
+
+    window.submitEditPlayerOrg = async function(e, playerId) {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById('edit-p-name').value.trim(),
+        family: document.getElementById('edit-p-family').value.trim(),
+        category: document.getElementById('edit-p-cat').value,
+        duration: document.getElementById('edit-p-dur').value,
+        status: document.getElementById('edit-p-status').value
+      };
+      const p = state.players.find(x => x.id === playerId);
+      if (p) Object.assign(p, data);
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Hráč upraven.');
+    };
+
+    window.openEditLaneModal = function(laneId) {
+      const l = state.lanes.find(x => x.id === laneId);
+      if (!l) return;
+      openModal(`Upravit ${l.laneName} (${l.hourIndex}. hodina)`, `
+        <form onsubmit="submitEditLane(event, '${l.id}')" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Název / číslo dráhy</label>
+            <input type="text" id="edit-lane-name" value="${escapeHtml(l.laneName)}" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-amber-400 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Obsazení (rodiny / poznámka)</label>
+            <textarea id="edit-lane-assign" rows="3" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">${escapeHtml(l.assignment)}</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Kategorie</label>
+              <input type="text" id="edit-lane-cat" value="${escapeHtml(l.category)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Počet osob</label>
+              <input type="text" id="edit-lane-count" value="${escapeHtml(String(l.count))}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-slate-950 font-extrabold text-sm">Uložit dráhu</button>
+        </form>
+      `);
+    };
+
+    window.submitEditLane = async function(e, laneId) {
+      e.preventDefault();
+      const laneName = document.getElementById('edit-lane-name').value.trim();
+      const data = {
+        laneName: laneName || 'Dráha',
+        assignment: document.getElementById('edit-lane-assign').value.trim(),
+        category: document.getElementById('edit-lane-cat').value.trim(),
+        count: document.getElementById('edit-lane-count').value.trim()
+      };
+      const l = state.lanes.find(x => x.id === laneId);
+      if (l) Object.assign(l, data);
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Dráha aktualizována.');
+    };
+
+    window.openAddFinalistModal = function() {
+      const currentIds = new Set(getFinalists().map(f => f.id));
+      const candidates = getRankedPlayers('all').filter(p => !currentIds.has(p.id));
+      openModal('Přidat náhradníka do finále', `
+        <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+          ${candidates.length === 0
+            ? '<p class="text-sm text-slate-400">Žádní další hráči k dispozici.</p>'
+            : candidates.map(c => `
+              <button onclick="addManualFinalist('${c.id}')" class="w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-left transition-colors">
+                <div>
+                  <div class="text-sm font-bold text-white">${escapeHtml(c.name)}</div>
+                  <div class="text-[11px] text-slate-400">${c.category === 'adult' ? 'Dospělý' : 'Dítě/Junior'} • Best: ${c.stats.best} b. • ${c.status === 'active' ? 'Aktivní' : 'Odjel/Nemoc'}</div>
+                </div>
+                <span class="text-amber-400 font-bold text-xs">+ Přidat</span>
+              </button>
+            `).join('')}
+        </div>
+      `);
+    };
+
+    window.addManualFinalist = async function(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (p && p.status !== 'active') {
+        p.status = 'active';
+      }
+      state.finaleIds = [...new Set([...getFinalists().map(f => f.id), playerId])];
+      closeModal();
+      renderAll();
+      await saveCloudState();
+      showToast('Náhradník přidán do finále.');
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
